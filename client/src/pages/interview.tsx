@@ -210,17 +210,35 @@ export default function Interview() {
         duration,
       });
 
-      console.log("Article response:", response);
-
-      if (response && typeof response === 'object') {
-        setArticle(response as GeneratedArticle);
-        toast({
-          title: "Article generated",
-          description: "Your interview has been transformed into an article.",
-        });
-      } else {
-        throw new Error("Invalid response format");
+      if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`Server error: ${errorText || response.statusText}`);
       }
+
+      const articleData = await response.json();
+      console.log("Article data:", articleData);
+
+      if (!articleData || typeof articleData !== 'object') {
+        throw new Error("Invalid response format: expected object");
+      }
+
+      if (!articleData.title || !articleData.content) {
+        console.warn("Article data missing fields:", articleData);
+      }
+
+      setArticle({
+        id: articleData.id || sessionIdRef.current,
+        title: articleData.title || 'Untitled Interview',
+        content: articleData.content || 'No content generated.',
+        interviewDate: articleData.interviewDate || Date.now(),
+        duration: articleData.duration || duration,
+        interviewerType: articleData.interviewerType || personality.id,
+      } as GeneratedArticle);
+
+      toast({
+        title: "Article generated",
+        description: "Your interview has been transformed into an article.",
+      });
     } catch (error) {
       console.error("Article generation error:", error);
       toast({

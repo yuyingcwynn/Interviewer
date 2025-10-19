@@ -14,7 +14,8 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
   const [copied, setCopied] = useState(false);
   const { toast } = useToast();
 
-  const formatDate = (timestamp: number) => {
+  const formatDate = (timestamp?: number) => {
+    if (!timestamp) return new Date().toLocaleDateString();
     return new Date(timestamp).toLocaleDateString(undefined, {
       year: 'numeric',
       month: 'long',
@@ -22,7 +23,8 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
     });
   };
 
-  const formatDuration = (seconds: number) => {
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return '0m 0s';
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${mins}m ${secs}s`;
@@ -30,7 +32,8 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(article.content);
+      const content = article?.content || '';
+      await navigator.clipboard.writeText(content);
       setCopied(true);
       toast({
         title: "Copied to clipboard",
@@ -47,13 +50,17 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
   };
 
   const handleDownload = () => {
-    const blob = new Blob([`${article.title}\n\n${article.content}`], {
+    const title = article?.title || 'Untitled Interview';
+    const content = article?.content || '';
+    const id = article?.id || Date.now().toString();
+    
+    const blob = new Blob([`${title}\n\n${content}`], {
       type: 'text/plain',
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `interview-${article.id}.txt`;
+    a.download = `interview-${id}.txt`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -71,14 +78,14 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
         <div className="space-y-6">
           <div className="space-y-2">
             <h1 className="text-3xl font-display font-bold text-foreground" data-testid="text-article-title">
-              {article.title}
+              {article?.title || 'Untitled Interview'}
             </h1>
             <div className="flex items-center gap-4 text-sm text-muted-foreground">
-              <span>{formatDate(article.interviewDate)}</span>
+              <span>{formatDate(article?.interviewDate)}</span>
               <span>•</span>
-              <span>Duration: {formatDuration(article.duration)}</span>
+              <span>Duration: {formatDuration(article?.duration)}</span>
               <span>•</span>
-              <span className="capitalize">{article.interviewerType.replace('-', ' ')}</span>
+              <span className="capitalize">{(article?.interviewerType || 'interview').replace('-', ' ')}</span>
             </div>
           </div>
           
@@ -87,7 +94,7 @@ export function ArticleView({ article, onStartNew }: ArticleViewProps) {
               className="text-foreground leading-relaxed whitespace-pre-wrap"
               data-testid="text-article-content"
             >
-              {article.content}
+              {article?.content || 'No content available.'}
             </div>
           </div>
         </div>
