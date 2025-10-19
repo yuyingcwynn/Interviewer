@@ -5,12 +5,14 @@ import { getPersonalityById } from "@/lib/interviewer-personalities";
 import { VoiceVisualizer } from "@/components/voice-visualizer";
 import { TranscriptDisplay } from "@/components/transcript-display";
 import { ArticleView } from "@/components/article-view";
+import { DemoTextInput } from "@/components/demo-text-input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ArrowLeft, Pause, Play, Square, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { apiRequest } from "@/lib/queryClient";
+import { useAudioRecorder } from "@/hooks/use-audio-recorder";
 
 export default function Interview() {
   const [, params] = useRoute("/interview/:id");
@@ -22,7 +24,6 @@ export default function Interview() {
 
   const [sessionState, setSessionState] = useState<SessionState>("idle");
   const [transcript, setTranscript] = useState<TranscriptMessage[]>([]);
-  const [audioLevel, setAudioLevel] = useState(0);
   const [duration, setDuration] = useState(0);
   const [article, setArticle] = useState<GeneratedArticle | null>(null);
   const [isGeneratingArticle, setIsGeneratingArticle] = useState(false);
@@ -31,6 +32,8 @@ export default function Interview() {
   const startTimeRef = useRef<number>(0);
   const durationIntervalRef = useRef<number | null>(null);
   const sessionIdRef = useRef<string>("");
+  
+  const { isRecording, audioLevel, startRecording, stopRecording } = useAudioRecorder();
 
   useEffect(() => {
     if (!personality) {
@@ -65,6 +68,14 @@ export default function Interview() {
     try {
       setSessionState("connecting");
 
+      // Try to start audio recording (optional - for visual feedback only)
+      try {
+        await startRecording();
+      } catch (audioError) {
+        console.log("Audio recording not available:", audioError);
+        // Continue without audio - text input will be used
+      }
+
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
       const wsUrl = `${protocol}//${window.location.host}/ws`;
       const ws = new WebSocket(wsUrl);
@@ -98,8 +109,6 @@ export default function Interview() {
 
           if (data.type === "transcript") {
             addTranscriptMessage(data.role, data.content);
-          } else if (data.type === "audio_level") {
-            setAudioLevel(data.level);
           } else if (data.type === "error") {
             toast({
               variant: "destructive",
@@ -114,6 +123,7 @@ export default function Interview() {
 
       ws.onerror = () => {
         setSessionState("error");
+        stopRecording();
         toast({
           variant: "destructive",
           title: "Connection error",
@@ -125,15 +135,17 @@ export default function Interview() {
         if (sessionState === "interviewing") {
           setSessionState("ended");
         }
+        stopRecording();
       };
 
       wsRef.current = ws;
     } catch (error) {
+      console.error("Failed to start interview:", error);
       setSessionState("error");
       toast({
         variant: "destructive",
         title: "Failed to start interview",
-        description: "Please try again.",
+        description: "Could not connect to the interview service.",
       });
     }
   };
@@ -160,6 +172,8 @@ export default function Interview() {
   };
 
   const endInterview = async () => {
+    stopRecording();
+    
     if (wsRef.current) {
       wsRef.current.send(JSON.stringify({ type: "end" }));
       wsRef.current.close();
@@ -182,6 +196,13 @@ export default function Interview() {
     setIsGeneratingArticle(true);
 
     try {
+      console.log("Generating article with:", {
+        sessionId: sessionIdRef.current,
+        transcriptLength: transcript.length,
+        interviewerType: personality.id,
+        duration,
+      });
+
       const response = await apiRequest("POST", "/api/generate-article", {
         sessionId: sessionIdRef.current,
         transcript,
@@ -189,16 +210,23 @@ export default function Interview() {
         duration,
       });
 
-      setArticle(response as GeneratedArticle);
-      toast({
-        title: "Article generated",
-        description: "Your interview has been transformed into an article.",
-      });
+      console.log("Article response:", response);
+
+      if (response && typeof response === 'object') {
+        setArticle(response as GeneratedArticle);
+        toast({
+          title: "Article generated",
+          description: "Your interview has been transformed into an article.",
+        });
+      } else {
+        throw new Error("Invalid response format");
+      }
     } catch (error) {
+      console.error("Article generation error:", error);
       toast({
         variant: "destructive",
         title: "Failed to generate article",
-        description: "Please try again.",
+        description: error instanceof Error ? error.message : "Please try again.",
       });
     } finally {
       setIsGeneratingArticle(false);
@@ -213,6 +241,15 @@ export default function Interview() {
 
   const handleStartNew = () => {
     setLocation("/");
+  };
+
+  const handleSendMessage = (message: string) => {
+    if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({
+        type: "user_message",
+        content: message,
+      }));
+    }
   };
 
   if (!personality) {
@@ -342,11 +379,28 @@ export default function Interview() {
             </Card>
           </div>
 
-          <div>
+          <div className="space-y-4">
             <TranscriptDisplay
               messages={transcript}
               interviewerName={personality.name}
             />
+            
+            {sessionState === "interviewing" && (
+              <Card className="p-4">
+                <div className="space-y-2">
+                  <p className="text-sm font-medium text-foreground">
+                    Type Your Response
+                  </p>
+                  <DemoTextInput
+                    onSendMessage={handleSendMessage}
+                    disabled={sessionState !== "interviewing"}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    The interviewer will respond to your messages in real-time
+                  </p>
+                </div>
+              </Card>
+            )}
           </div>
         </div>
       </div>

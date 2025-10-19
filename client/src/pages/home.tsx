@@ -25,10 +25,10 @@ export default function Home() {
       <div className="container max-w-6xl mx-auto px-4 py-16">
         <div className="text-center mb-12 space-y-4">
           <h1 className="text-4xl md:text-5xl font-display font-bold text-foreground">
-            Voice Interviewer
+            AI Interviewer
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Choose your interviewer personality and have a real-time voice conversation.
+            Choose your interviewer personality and have a real-time conversation.
             Get a professionally written article from your interview.
           </p>
         </div>
