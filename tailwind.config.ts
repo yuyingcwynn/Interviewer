@@ -81,11 +81,18 @@ export default {
           busy: "rgb(239 68 68)",
           offline: "rgb(156 163 175)",
         },
+        voice: {
+          idle: "hsl(var(--voice-idle) / <alpha-value>)",
+          listening: "hsl(var(--voice-listening) / <alpha-value>)",
+          speaking: "hsl(var(--voice-speaking) / <alpha-value>)",
+          processing: "hsl(var(--voice-processing) / <alpha-value>)",
+        },
       },
       fontFamily: {
         sans: ["var(--font-sans)"],
         serif: ["var(--font-serif)"],
         mono: ["var(--font-mono)"],
+        display: ["var(--font-display)"],
       },
       keyframes: {
         "accordion-down": {
